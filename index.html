@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WASM-DAW — Browser Audio Workstation</title>
+  <meta name="description" content="A complete digital audio workstation running entirely in your browser. Multi-track editing, effects, MIDI, synth, and WAV export. No server, no signup, no cloud.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎛️</text></svg>">
+</head>
+<body>
+  <div id="app">
+    <header id="header">
+      <div class="header-left">
+        <h1 class="logo">WASM<span class="logo-accent">DAW</span></h1>
+        <div class="header-actions">
+          <button id="btn-add-track" class="btn btn-primary" title="Add empty track (T)">+ Track</button>
+          <button id="btn-import" class="btn" title="Import audio file (I)">Import</button>
+          <button id="btn-record" class="btn btn-record" title="Record from microphone (R)">&#9210; Rec</button>
+          <button id="btn-demo" class="btn" title="Load demo project">Demo</button>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <div class="transport">
+          <button id="btn-rewind" class="transport-btn" title="Rewind (Home)">&#9198;</button>
+          <button id="btn-play" class="transport-btn play" title="Play / Pause (Space)">&#9654;</button>
+          <button id="btn-stop" class="transport-btn" title="Stop (Escape)">&#9632;</button>
+          <button id="btn-loop" class="transport-btn" title="Loop (L)">&#8635;</button>
+        </div>
+        <div class="time-display" title="Current / Total time">
+          <span id="time-current">00:00.000</span>
+          <span class="time-sep">/</span>
+          <span id="time-total">00:00.000</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="bpm-control">
+          <label for="bpm-input">BPM</label>
+          <input type="number" id="bpm-input" value="120" min="20" max="300" step="1">
+        </div>
+        <div class="zoom-control">
+          <label>Zoom</label>
+          <input type="range" id="zoom-input" min="20" max="500" value="100" step="10">
+        </div>
+        <button id="btn-export" class="btn btn-accent" title="Export project as WAV (E)">Export WAV</button>
+      </div>
+    </header>
+
+    <main id="workspace">
+      <div id="time-ruler-row">
+        <div class="track-info-spacer"></div>
+        <div class="time-ruler-scroll-wrapper">
+          <canvas id="time-ruler" height="28"></canvas>
+        </div>
+      </div>
+
+      <div id="tracks-scroll">
+        <div id="tracks-container"></div>
+
+        <div id="empty-state">
+          <div class="empty-icon">&#127925;</div>
+          <h2>No tracks yet</h2>
+          <p>Add a track, import audio, record, or load the demo</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" data-action="add-track">+ Add Track</button>
+            <button class="btn" data-action="import">Import Audio</button>
+            <button class="btn" data-action="demo">Load Demo</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="playhead"></div>
+    </main>
+
+    <div id="bottom-panel">
+      <div class="panel-header">
+        <div class="panel-tabs">
+          <button class="panel-tab active" data-panel="mixer">Mixer</button>
+          <button class="panel-tab" data-panel="effects">Effects</button>
+          <button class="panel-tab" data-panel="piano">Piano / Synth</button>
+        </div>
+        <button id="btn-toggle-panel" class="btn-icon" title="Toggle panel">&#9660;</button>
+      </div>
+
+      <div id="panel-mixer" class="panel-content active">
+        <div id="mixer-strips"></div>
+        <div id="master-strip" class="mixer-strip master">
+          <div class="strip-label">Master</div>
+          <canvas class="strip-meter" width="30" height="120"></canvas>
+          <input type="range" class="strip-fader" min="0" max="1.5" step="0.01" value="1" orient="vertical" id="master-volume">
+          <div class="strip-db">0 dB</div>
+        </div>
+      </div>
+
+      <div id="panel-effects" class="panel-content">
+        <div id="effects-header">
+          <select id="effect-type-select">
+            <option value="">+ Add Effect...</option>
+            <option value="reverb">Reverb</option>
+            <option value="delay">Delay</option>
+            <option value="eq">3-Band EQ</option>
+            <option value="compressor">Compressor</option>
+            <option value="distortion">Distortion</option>
+            <option value="filter">Filter</option>
+          </select>
+          <span id="effects-track-name">No track selected</span>
+        </div>
+        <div id="effects-chain"></div>
+      </div>
+
+      <div id="panel-piano" class="panel-content">
+        <div class="synth-controls">
+          <div class="synth-param">
+            <label for="synth-wave">Wave</label>
+            <select id="synth-wave">
+              <option value="sawtooth">Saw</option>
+              <option value="square">Square</option>
+              <option value="sine">Sine</option>
+              <option value="triangle">Triangle</option>
+            </select>
+          </div>
+          <div class="synth-param">
+            <label>Atk</label>
+            <input type="range" id="synth-attack" min="0.001" max="2" step="0.001" value="0.01">
+          </div>
+          <div class="synth-param">
+            <label>Dec</label>
+            <input type="range" id="synth-decay" min="0.001" max="2" step="0.001" value="0.1">
+          </div>
+          <div class="synth-param">
+            <label>Sus</label>
+            <input type="range" id="synth-sustain" min="0" max="1" step="0.01" value="0.7">
+          </div>
+          <div class="synth-param">
+            <label>Rel</label>
+            <input type="range" id="synth-release" min="0.001" max="5" step="0.001" value="0.3">
+          </div>
+          <div class="synth-param">
+            <label>Oct</label>
+            <select id="synth-octave">
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4" selected>4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+            </select>
+          </div>
+        </div>
+        <div id="piano-keyboard"></div>
+        <div class="midi-status">
+          <span id="midi-status">MIDI: checking...</span>
+          <span class="key-hint">Keys: A-L = C-B | W,E,T,Y,U = sharps</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="drop-overlay">
+      <div class="drop-message">
+        <div class="drop-icon">&#128229;</div>
+        <div>Drop audio files here</div>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="file-input" accept="audio/*" multiple hidden>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
